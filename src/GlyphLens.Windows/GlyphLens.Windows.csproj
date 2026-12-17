@@ -24,7 +24,7 @@
 
   <ItemGroup>
     <!-- Direct3D 11 / DXGI bindings (MIT). Used only for GPU frame readback. -->
-    <PackageReference Include="Vortice.Direct3D11" Version="3.8.3" />
+    <PackageReference Include="Vortice.Direct3D11" Version="3.9.0" />
     <InternalsVisibleTo Include="GlyphLens.Windows.Tests" />
   </ItemGroup>
 
