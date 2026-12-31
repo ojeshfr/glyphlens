@@ -19,9 +19,9 @@ MANIFEST_SCHEMA = 1
 MAX_MANIFEST_BYTES = 64 * 1024
 
 #: Codes of an installed package: two or three lowercase letters (the importer maps ``zh-Hant`` to ``zt``, ``pt-BR`` to ``pb``).
-PACKAGE_CODE_PATTERN = re.compile(r"^[a-z]{2,3}$")
-PACKAGE_VERSION_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._+-]{0,31}$")
-SHA256_PATTERN = re.compile(r"^[0-9a-f]{64}$")
+PACKAGE_CODE_PATTERN = re.compile(r"\A[a-z]{2,3}\Z")
+PACKAGE_VERSION_PATTERN = re.compile(r"\A[A-Za-z0-9][A-Za-z0-9._+-]{0,31}\Z")
+SHA256_PATTERN = re.compile(r"\A[0-9a-f]{64}\Z")
 
 MAX_NAME_LENGTH = 64
 MAX_TARGET_PREFIX_LENGTH = 32
@@ -96,7 +96,13 @@ class Manifest:
             raise ManifestError("the manifest is not valid JSON") from exc
         if not isinstance(document, dict):
             raise ManifestError("the manifest is not a JSON object")
-        if document.get("schema") != MANIFEST_SCHEMA or document.get("tokenizer") != SENTENCEPIECE_TOKENIZER:
+        schema = document.get("schema")
+        if (
+            isinstance(schema, bool)
+            or not isinstance(schema, int)
+            or schema != MANIFEST_SCHEMA
+            or document.get("tokenizer") != SENTENCEPIECE_TOKENIZER
+        ):
             raise ManifestError("the manifest has an unsupported schema or tokenizer")
 
         source = _code(document, "from")
@@ -127,7 +133,7 @@ def _text(document: dict[str, Any], key: str, max_length: int) -> str:
 
 def _matching(document: dict[str, Any], key: str, pattern: re.Pattern[str]) -> str:
     value = document.get(key)
-    if not isinstance(value, str) or not pattern.match(value):
+    if not isinstance(value, str) or not pattern.fullmatch(value):
         raise ManifestError(f"'{key}' is missing or invalid")
     return value
 
