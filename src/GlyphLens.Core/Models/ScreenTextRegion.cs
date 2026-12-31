@@ -33,6 +33,11 @@ public sealed record ScreenTextRegion
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(width);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(height);
 
+        if ((long)x + width > int.MaxValue)
+            throw new ArgumentOutOfRangeException(nameof(width), width, "Right edge must not exceed int.MaxValue.");
+        if ((long)y + height > int.MaxValue)
+            throw new ArgumentOutOfRangeException(nameof(height), height, "Bottom edge must not exceed int.MaxValue.");
+
         if (!Enum.IsDefined(detectionSource))
         {
             throw new ArgumentOutOfRangeException(nameof(detectionSource), detectionSource, "Unknown detection source.");
