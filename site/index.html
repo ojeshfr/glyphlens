@@ -15,13 +15,73 @@
     <link rel="icon" href="./icon.svg" type="image/svg+xml" />
     <!-- Sets the light/dark class before the first paint. External on purpose: the Content-Security-Policy allows no inline script. -->
     <script src="./theme-init.js"></script>
+    <link rel="stylesheet" href="./fallback.css" />
   </head>
   <body>
-    <noscript>
-      <p class="noscript">This page needs JavaScript to show its content. The project and its documentation are at
-        <a href="https://github.com/ojeshfr/glyphlens">github.com/ojeshfr/glyphlens</a>.</p>
-    </noscript>
-    <div id="root"></div>
+    <div id="root">
+      <div class="gl-fallback">
+        <a class="gl-fallback-skip" href="#gl-fallback-main">Skip to content</a>
+
+        <header class="gl-fallback-header">
+          <span class="gl-fallback-brand">GlyphLens</span>
+          <span class="gl-fallback-status">Early preview &middot; Not released yet</span>
+        </header>
+
+        <main class="gl-fallback-main" id="gl-fallback-main" tabindex="-1">
+          <section class="gl-fallback-hero" aria-labelledby="gl-fallback-title">
+            <p class="gl-fallback-eyebrow">Offline translation for Windows 11</p>
+            <h1 class="gl-fallback-title" id="gl-fallback-title">
+              Chinese on your screen, in English, on your PC
+            </h1>
+            <p class="gl-fallback-lead">
+              GlyphLens reads Chinese text on a window or display with a local OCR and shows the English translation in a small floating panel.
+            </p>
+            <p class="gl-fallback-notice">
+              <strong>Early preview, not released yet.</strong>
+              Showing the static overview because JavaScript is disabled or the app script did not load.
+            </p>
+            <div class="gl-fallback-actions">
+              <a class="gl-fallback-cta" href="https://github.com/ojeshfr/glyphlens">
+                View project &amp; documentation on GitHub
+              </a>
+            </div>
+          </section>
+
+          <section class="gl-fallback-overview" aria-labelledby="gl-fallback-overview-title">
+            <h2 class="gl-fallback-section-title" id="gl-fallback-overview-title">
+              Overview
+            </h2>
+            <ul class="gl-fallback-grid">
+              <li class="gl-fallback-card">
+                <h3 class="gl-fallback-card-title">Local OCR</h3>
+                <p class="gl-fallback-card-body">
+                  Reads Chinese text on a window or display on your PC using a local OCR.
+                </p>
+              </li>
+              <li class="gl-fallback-card">
+                <h3 class="gl-fallback-card-title">Small floating panel</h3>
+                <p class="gl-fallback-card-body">
+                  Shows the English translation in a small floating panel.
+                </p>
+              </li>
+              <li class="gl-fallback-card">
+                <h3 class="gl-fallback-card-title">Windows 11 offline</h3>
+                <p class="gl-fallback-card-body">
+                  Offline translation for Windows 11. Early preview, not released yet.
+                </p>
+              </li>
+            </ul>
+          </section>
+        </main>
+
+        <footer class="gl-fallback-footer">
+          <p class="gl-fallback-footer-text">
+            GlyphLens &middot; Early preview, not released yet. Project and documentation:
+            <a class="gl-fallback-inline-link" href="https://github.com/ojeshfr/glyphlens">github.com/ojeshfr/glyphlens</a>
+          </p>
+        </footer>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
