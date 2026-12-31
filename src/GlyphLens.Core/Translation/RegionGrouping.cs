@@ -17,14 +17,15 @@ public sealed class RegionGroup
     public RegionGroup(IReadOnlyList<ScreenTextRegion> members, int readingOrder)
     {
         ArgumentNullException.ThrowIfNull(members);
-        if (members.Count == 0)
+        ScreenTextRegion[] snapshot = members.ToArray();
+        if (snapshot.Length == 0)
         {
             throw new ArgumentException("A group needs at least one region.", nameof(members));
         }
 
-        Members = members;
+        Members = Array.AsReadOnly(snapshot);
         ReadingOrder = readingOrder;
-        Region = members.Count == 1 ? members[0] : Merge(members);
+        Region = snapshot.Length == 1 ? snapshot[0] : Merge(snapshot);
     }
 
     /// <summary>The recognised lines of the group, in reading order.</summary>
