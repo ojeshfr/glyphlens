@@ -70,10 +70,16 @@ public sealed class LatestFrameMailbox : IFrameSource, IDisposable
             }
         }
 
-        previous?.Dispose();
-        if (version != 0)
+        try
         {
-            signal.TrySetResult();
+            previous?.Dispose();
+        }
+        finally
+        {
+            if (version != 0)
+            {
+                signal.TrySetResult();
+            }
         }
 
         return version;
@@ -142,8 +148,14 @@ public sealed class LatestFrameMailbox : IFrameSource, IDisposable
             signal = _signal;
         }
 
-        previous?.Dispose();
-        signal.TrySetResult();
+        try
+        {
+            previous?.Dispose();
+        }
+        finally
+        {
+            signal.TrySetResult();
+        }
     }
 
     private static TaskCompletionSource NewSignal() => new(TaskCreationOptions.RunContinuationsAsynchronously);
