@@ -47,6 +47,13 @@ public sealed class TranslationContractsTests
     [InlineData("a1b2", 2)]
     [InlineData("こんにちは", 5)]
     [InlineData("", 0)]
+    [InlineData("\U00020000", 1)]
+    [InlineData("\U00020BB7\U00020000", 2)]
+    [InlineData("A\U00020000\U0001F600", 2)]
+    [InlineData("\U00010400", 1)]
+    [InlineData("\U0001F600", 0)]
+    [InlineData("e\u0301", 1)]
+    [InlineData("\uD800", 0)]
     public void CountLetters_CountsOnlyLetters(string text, int expected) =>
         Assert.Equal(expected, TextNormalizer.CountLetters(text));
 

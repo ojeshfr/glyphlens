@@ -77,9 +77,9 @@ public static class TextNormalizer
         }
 
         int count = 0;
-        foreach (char c in text)
+        foreach (var rune in text.EnumerateRunes())
         {
-            if (char.IsLetter(c))
+            if (Rune.IsLetter(rune))
             {
                 count++;
             }
