@@ -70,6 +70,20 @@ def is_compatible(version: str, current: str = PROTOCOL_VERSION) -> bool:
     return parse_version(version)[0] == parse_version(current)[0]
 
 
+def is_valid_request_id(request_id: object) -> bool:
+    if (
+        not isinstance(request_id, str)
+        or not request_id.strip()
+        or len(request_id) > MAX_REQUEST_ID_LENGTH
+    ):
+        return False
+    try:
+        request_id.encode("utf-8")
+    except UnicodeEncodeError:
+        return False
+    return True
+
+
 def validate(message: object) -> Envelope:
     """Validate a decoded JSON object and return it as an :class:`Envelope`."""
     if not isinstance(message, dict):
@@ -86,11 +100,7 @@ def validate(message: object) -> Envelope:
         )
 
     request_id = message["requestId"]
-    if (
-        not isinstance(request_id, str)
-        or not request_id.strip()
-        or len(request_id) > MAX_REQUEST_ID_LENGTH
-    ):
+    if not is_valid_request_id(request_id):
         raise ProtocolError(f"requestId must be 1-{MAX_REQUEST_ID_LENGTH} non-blank characters")
 
     message_type = message["messageType"]
@@ -144,7 +154,7 @@ def extract_request_id(data: bytes) -> str:
         request_id = message.get("requestId") if isinstance(message, dict) else None
     except (UnicodeDecodeError, json.JSONDecodeError, AttributeError):
         return "unknown"
-    if isinstance(request_id, str) and request_id.strip() and len(request_id) <= MAX_REQUEST_ID_LENGTH:
+    if isinstance(request_id, str) and is_valid_request_id(request_id):
         return request_id
     return "unknown"
 

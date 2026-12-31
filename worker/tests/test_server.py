@@ -98,6 +98,26 @@ class MalformedInputTests(unittest.TestCase):
         self.assertEqual(replies[2]["messageType"], "worker.health.result")
         self.assertEqual(code, server.EXIT_OK)
 
+    def test_invalid_unicode_request_id_does_not_crash_worker(self) -> None:
+        for message_type in ("worker.health", "BAD TYPE"):
+            for request_id in ("\ud800", "a\udfffb", "\udc00\ud800"):
+                with self.subTest(message_type=message_type, request_id=request_id):
+                    code, replies, _ = run(INIT + message(message_type, request_id) + message("worker.health", "after") + message("worker.shutdown", "bye"))
+                    self.assertEqual(code, server.EXIT_OK)
+                    self.assertEqual(replies[1]["requestId"], "unknown")
+                    self.assertEqual(replies[1]["payload"]["code"], "invalid_message")
+                    self.assertEqual(replies[2]["messageType"], "worker.health.result")
+                    self.assertEqual(replies[3]["requestId"], "bye")
+
+    def test_valid_unicode_request_ids_are_still_echoed(self) -> None:
+        request_id = "req-\u03b1-\u65e5-\U0001f9ea"
+        for message_type, expected in (("worker.health", "worker.health.result"), ("BAD TYPE", "error")):
+            with self.subTest(message_type=message_type):
+                code, replies, _ = run(INIT + message(message_type, request_id) + message("worker.shutdown", "bye"))
+                self.assertEqual(code, server.EXIT_OK)
+                self.assertEqual(replies[1]["requestId"], request_id)
+                self.assertEqual(replies[1]["messageType"], expected)
+
     def test_invalid_utf8_is_an_invalid_message(self) -> None:
         _, replies, _ = run(frame(b"\xff\xfe\x00garbage") + INIT + message("worker.shutdown", "bye"))
 
