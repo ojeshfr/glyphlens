@@ -85,6 +85,31 @@ class WriteFrameTests(unittest.TestCase):
 
         self.assertEqual(bytes(writer.data), struct.pack("<I", 10) + b"0123456789")
 
+    def test_stalled_or_invalid_writes_fail_without_retrying_or_flushing(self) -> None:
+        class BoundedWriter(ChunkedWriter):
+            def __init__(self, result, partial):
+                super().__init__(chunk=2)
+                self.result = result
+                self.partial = partial
+                self.calls = 0
+
+            def write(self, buffer):
+                self.calls += 1
+                if self.calls > 2:
+                    raise AssertionError("repeated no-progress writes")
+                if self.partial and self.calls == 1:
+                    return super().write(buffer)
+                return self.result
+
+        for result in (0, None, -1, 100, True, "1"):
+            for partial in (False, True):
+                with self.subTest(result=result, partial=partial):
+                    writer = BoundedWriter(result, partial)
+                    with self.assertRaises(FramingError):
+                        write_frame(writer, b"ping")
+                    self.assertEqual(writer.calls, 2 if partial else 1)
+                    self.assertEqual(writer.flushed, 0)
+
     def test_rejects_empty_and_oversized_payloads(self) -> None:
         with self.assertRaises(FramingError):
             write_frame(ChunkedWriter(), b"")

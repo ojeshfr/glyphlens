@@ -74,8 +74,9 @@ def write_frame(stream: BinaryIO, payload: bytes, max_bytes: int = MAX_FRAME_BYT
     view = memoryview(data)
     written = 0
     while written < len(data):  # raw streams may accept fewer bytes than offered
+        remaining = len(data) - written
         count = stream.write(view[written:])
-        if count is None:
-            count = 0
+        if count is None or isinstance(count, bool) or not isinstance(count, int) or not 1 <= count <= remaining:
+            raise FramingError("blocking stream made no progress or returned an invalid write count")
         written += count
     stream.flush()
