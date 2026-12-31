@@ -46,11 +46,13 @@ public sealed record LanguageCandidate
 /// </remarks>
 public sealed record LanguageDetectionResult
 {
+    private static readonly IReadOnlyList<LanguageCandidate> EmptyAlternatives = Array.AsReadOnly(Array.Empty<LanguageCandidate>());
+
     private LanguageDetectionResult(string? language, double? confidence, IReadOnlyList<LanguageCandidate> alternatives, LanguageDetectionIssue issue)
     {
         Language = language;
         Confidence = confidence;
-        Alternatives = alternatives;
+        Alternatives = alternatives.Count == 0 ? EmptyAlternatives : Array.AsReadOnly(alternatives.ToArray());
         Issue = issue;
     }
 
