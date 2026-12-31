@@ -52,6 +52,31 @@ class ChineseScriptTests(unittest.TestCase):
         self.assertEqual(identify_script("你好！你吃饭了吗？"), "zh")
         self.assertEqual(identify_script("「這是引用」"), "zt")
 
+    def test_kana_punctuation_is_not_japanese_evidence(self) -> None:
+        for text in ("\u4e54\u6cbb\u30fb\u534e\u76db\u987f", "\u4e2d\u6587\u30fb\u7ffb\u8bd1",
+                     "\u4e2d\u6587\u30a0\u7ffb\u8bd1"):
+            with self.subTest(text=text):
+                self.assertEqual(identify_script(text), "zh")
+                self.assertEqual(analyze(text).kana, 0)
+                self.assertTrue(has_cjk(text))
+        for punct in ("\u30fb", "\u30a0", "\uff65", "\u309b", "\u309c"):
+            with self.subTest(punct=punct):
+                self.assertIsNone(identify_script(punct))
+                self.assertEqual(analyze(punct).kana, 0)
+                self.assertFalse(has_cjk(punct))
+
+    def test_kana_letters_and_iteration_marks_remain_japanese(self) -> None:
+        for text in ("\u65e5\u672c\u8a9e\u306e\u30c6\u30b9\u30c8",
+                     "\u30b3\u30fc\u30d2\u30fc\u30fb\u30c6\u30b9\u30c8",
+                     "\u3053\u309d\u308d", "\uff83\uff7d\uff84 \uff76\uff9e\uff9d\uff8a\uff9e\uff99"):
+            with self.subTest(text=text):
+                self.assertEqual(identify_script(text), "ja")
+        self.assertEqual(analyze("\u30b3\u30fc\u30d2\u30fc\u30fb\u30c6\u30b9\u30c8").kana, 7)
+        self.assertTrue(has_cjk("\u3042"))
+        self.assertTrue(has_cjk("\uff71"))
+        self.assertEqual(identify_script("\ud55c\uad6d\uc5b4 \ud14c\uc2a4\ud2b8"), "ko")
+        self.assertFalse(has_cjk("Hello \u30fb world"))
+
     def test_a_single_cjk_character_is_a_complete_word(self) -> None:
         self.assertTrue(has_cjk("好"))
         self.assertEqual(identify_script("好"), "zh")
