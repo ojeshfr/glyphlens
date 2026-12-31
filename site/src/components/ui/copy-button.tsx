@@ -9,12 +9,27 @@ type CopyState = "idle" | "copied" | "failed";
 
 /** Copies `value` to the clipboard. The result is announced to screen readers through a polite live region. */
 function CopyButton({ value, label, className }: { value: string; label: string; className?: string }) {
-  const [state, setState] = React.useState<CopyState>("idle");
+  const [feedback, setFeedback] = React.useState<{ value: string; state: CopyState }>({ value, state: "idle" });
+  const generation = React.useRef(0);
   const timer = React.useRef<number | undefined>(undefined);
 
-  React.useEffect(() => () => window.clearTimeout(timer.current), []);
+  // Reset feedback during render so a changed value never displays the previous result.
+  if (feedback.value !== value) {
+    setFeedback({ value, state: "idle" });
+  }
+
+  React.useLayoutEffect(() => () => {
+    generation.current += 1;
+    window.clearTimeout(timer.current);
+    timer.current = undefined;
+  }, [value]);
 
   async function copy() {
+    const request = ++generation.current;
+    window.clearTimeout(timer.current);
+    timer.current = undefined;
+    setFeedback({ value, state: "idle" });
+
     let ok: boolean;
     try {
       await navigator.clipboard.writeText(value);
@@ -22,10 +37,17 @@ function CopyButton({ value, label, className }: { value: string; label: string;
     } catch {
       ok = false;
     }
-    setState(ok ? "copied" : "failed");
-    window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => setState("idle"), 2000);
+    if (request !== generation.current) return;
+
+    setFeedback({ value, state: ok ? "copied" : "failed" });
+    timer.current = window.setTimeout(() => {
+      if (request !== generation.current) return;
+      timer.current = undefined;
+      setFeedback({ value, state: "idle" });
+    }, 2000);
   }
+
+  const state = feedback.value === value ? feedback.state : "idle";
 
   const tip = state === "copied" ? "Copied" : state === "failed" ? "Copy failed: select the text instead" : label;
   return (
