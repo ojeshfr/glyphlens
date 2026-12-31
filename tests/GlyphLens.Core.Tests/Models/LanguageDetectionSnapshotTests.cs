@@ -23,7 +23,7 @@ public sealed class LanguageDetectionSnapshotTests
         var result = LanguageDetectionResult.Undetermined(LanguageDetectionIssue.Unknown, candidates);
         candidates[0] = new LanguageCandidate("de", .2);
         Assert.Same(first, result.Alternatives[0]);
-        Assert.Equal(0, LanguageDetectionResult.Detected("en", .9).Alternatives.Count);
-        Assert.Equal(0, LanguageDetectionResult.Undetermined(LanguageDetectionIssue.Unknown).Alternatives.Count);
+        Assert.Empty(LanguageDetectionResult.Detected("en", .9).Alternatives);
+        Assert.Empty(LanguageDetectionResult.Undetermined(LanguageDetectionIssue.Unknown).Alternatives);
     }
 }
