@@ -61,8 +61,9 @@ const FAQ: { q: string; a: React.ReactNode }[] = [
     q: "Why does Windows warn me about it?",
     a: (
       <p>
-        Windows SmartScreen warns about programs that are not code-signed and not yet widely downloaded. Compare the file's SHA-256 with
-        the one on this page first. If it matches, choose More info, then Run anyway. If it does not match, delete the file.
+        Because this is an unsigned developer preview, Windows SmartScreen may show a warning. Compare the file's SHA-256 with the one
+        on this page: a match confirms the file matches the published release, not that it is safe. If the hash does not match or you
+        do not trust this build, delete the file and do not run it.
       </p>
     ),
   },

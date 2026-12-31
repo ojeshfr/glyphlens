@@ -28,10 +28,11 @@ function SmartScreenNote() {
     <div className="flex gap-3 rounded-xl bg-warning-surface p-4 text-[0.9375rem] leading-relaxed">
       <ShieldAlert aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-warning" />
       <div>
-        <p className="font-semibold text-warning">Windows will warn you. That is expected.</p>
+        <p className="font-semibold text-warning">Unsigned developer preview: Windows may warn.</p>
         <p className="mt-1 text-foreground">
-          This build is not code-signed, so Windows SmartScreen shows "Windows protected your PC". Check the SHA-256 first. If it
-          matches, choose More info, then Run anyway. If it does not match, delete the file and do not run it.
+          This GlyphLens build is an unsigned developer preview, so Windows SmartScreen may show a warning. Check the SHA-256 checksum
+          first: a match confirms the file matches the published release, not that it is safe. If the hash does not match or you do not
+          trust this build, delete the file and do not run it.
         </p>
       </div>
     </div>
@@ -113,7 +114,7 @@ function NotPublishedCard() {
           </li>
           <li className="flex gap-3">
             <span aria-hidden="true" className="mt-[0.6rem] size-1.5 shrink-0 rounded-full bg-link" />
-            An unsigned preview: Windows SmartScreen will warn before it runs.
+            An unsigned preview: Windows SmartScreen may warn before it runs.
           </li>
           <li className="flex gap-3">
             <span aria-hidden="true" className="mt-[0.6rem] size-1.5 shrink-0 rounded-full bg-link" />

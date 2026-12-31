@@ -68,7 +68,7 @@ export const release: Release = {
 
 (The values above are an example of the shape only.) Take the size and the SHA-256 from the exact file you upload; visitors
 will verify their download against them. The page then shows a Download button, the size and date, the SHA-256 with a copy
-button, the `Get-FileHash` command and a note that Windows SmartScreen will warn because the build is not code-signed.
+button, the `Get-FileHash` command and a note that Windows SmartScreen may warn because the build is not code-signed; a matching checksum verifies integrity, not safety.
 If the update feed or the signing status changes, update the Privacy section and the FAQ in the same change.
 
 ## Refreshing the screenshots
