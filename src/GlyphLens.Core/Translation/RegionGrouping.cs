@@ -37,7 +37,7 @@ public sealed class RegionGroup
     /// <summary>The region that is translated for this group.</summary>
     public ScreenTextRegion Region { get; }
 
-    private static ScreenTextRegion Merge(IReadOnlyList<ScreenTextRegion> members)
+    private static ScreenTextRegion Merge(ScreenTextRegion[] members)
     {
         int left = members.Min(m => m.X);
         int top = members.Min(m => m.Y);
@@ -45,7 +45,7 @@ public sealed class RegionGroup
         int bottom = members.Max(m => m.Y + m.Height);
         double? confidence = members.Where(m => m.Confidence is not null).Select(m => m.Confidence).DefaultIfEmpty(null).Min();
         var text = members[0].Text.Trim();
-        for (int i = 1; i < members.Count; i++)
+        for (int i = 1; i < members.Length; i++)
         {
             string next = members[i].Text.Trim();
             text += RegionGrouping.Separator(text, next) + next;
