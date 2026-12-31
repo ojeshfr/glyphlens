@@ -71,7 +71,8 @@ def missing_package(source: str, target: str, installed: Iterable[InstalledPacka
     """The conventional name of the package to install so that ``source -> target`` works (see the module notes)."""
     if PIVOT_LANGUAGE in (source, target):
         return package_name(source, target)
-    first_hop_installed = find_route(source, PIVOT_LANGUAGE, installed) is not None
+    first_hop = find_route(source, PIVOT_LANGUAGE, installed)
+    first_hop_installed = first_hop is not None and len(first_hop.packages) == 1
     return package_name(PIVOT_LANGUAGE, target) if first_hop_installed else package_name(source, PIVOT_LANGUAGE)
 
 

@@ -227,6 +227,18 @@ class MissingPackageTests(unittest.TestCase):
         self.assertEqual(self.missing("de", "fr"), "translate-de_en")
         self.assertEqual(self.missing("de", "fr", ("de", "en")), "translate-en_fr")
 
+    def test_two_hops_to_english_are_not_a_direct_first_hop(self) -> None:
+        installed = [fake_package("de", "fr"), fake_package("fr", "en")]
+        self.assertEqual(find_route("de", "en", installed).languages, ["de", "fr", "en"])
+        self.assertEqual(missing_package("de", "zh", installed), "translate-de_en")
+        self.assertIsNone(find_route("de", "zh", installed + [fake_package("en", "zh")]))
+        direct = installed + [fake_package("de", "en"), fake_package("en", "zh")]
+        self.assertEqual(find_route("de", "zh", direct).languages, ["de", "en", "zh"])
+
+    def test_direct_variant_hop_to_english_is_sufficient(self) -> None:
+        self.assertEqual(self.missing("pt", "fr", ("pb", "en")), "translate-en_fr")
+        self.assertEqual(self.missing("zh", "fr", ("zt", "en")), "translate-en_fr")
+
     def test_the_conventional_name(self) -> None:
         self.assertEqual(package_name("de", "en"), "translate-de_en")
 
