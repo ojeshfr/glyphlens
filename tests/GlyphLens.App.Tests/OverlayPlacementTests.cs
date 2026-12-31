@@ -135,4 +135,38 @@ public sealed class OverlayPlacementTests
         Assert.Equal((0, 0), a.OverlapWith(new PixelRect(200, 200, 10, 10)));
         Assert.Equal(2500, a.OverlapArea(new PixelRect(50, 50, 100, 100)));
     }
+
+    [Fact]
+    public void PixelRect_DoesNotOverflowWhenCheckingOverlapAtIntBounds()
+    {
+        var nearMaxX = new PixelRect(int.MaxValue - 20, 100, 600, 840);
+        Assert.Equal((0, 840), nearMaxX.OverlapWith(Primary));
+        Assert.Equal(0L, nearMaxX.OverlapArea(Primary));
+        var nearMaxY = new PixelRect(100, int.MaxValue - 20, 600, 840);
+        Assert.Equal((600, 0), nearMaxY.OverlapWith(Primary));
+        Assert.Equal(0L, nearMaxY.OverlapArea(Primary));
+        var farLeft = new PixelRect(-3840, 0, 1920, 1040);
+        var disjointWideGap = new PixelRect(int.MaxValue - 500, 100, 400, 560);
+        Assert.Equal((0, 560), disjointWideGap.OverlapWith(farLeft));
+        Assert.Equal(0L, disjointWideGap.OverlapArea(farLeft));
+        var atMinX = new PixelRect(int.MinValue, 100, 600, 840);
+        var right = new PixelRect(2560, 0, 1920, 1040);
+        Assert.Equal((0, 840), atMinX.OverlapWith(right));
+        Assert.Equal(0L, atMinX.OverlapArea(right));
+    }
+
+    [Fact]
+    public void ASavedPositionNearIntBounds_MovesToThePrimaryMonitorsTopRight()
+    {
+        var expected = new PixelRect(Primary.Right - 600 - OverlayPlacement.Margin, OverlayPlacement.Margin * 3, 600, 840);
+        var left = new PixelRect(-1920, 0, 1920, 1040);
+        var farLeft = new PixelRect(-3840, 0, 1920, 1040);
+        var right = new PixelRect(2560, 0, 1920, 1040);
+        var expected400 = new PixelRect(Primary.Right - 400 - OverlayPlacement.Margin, OverlayPlacement.Margin * 3, 400, 560);
+        Assert.Equal(expected, Fit(new PixelRect(int.MaxValue - 20, 100, 600, 840)));
+        Assert.Equal(expected, Fit(new PixelRect(100, int.MaxValue - 20, 600, 840)));
+        Assert.Equal(expected, OverlayPlacement.Fit(new PixelRect(int.MaxValue - 20, 100, 600, 840), [left, Primary], Primary, Min, int.MaxValue));
+        Assert.Equal(expected400, OverlayPlacement.Fit(new PixelRect(int.MaxValue - 500, 100, 400, 560), [Primary, farLeft], Primary, Min, int.MaxValue));
+        Assert.Equal(expected, OverlayPlacement.Fit(new PixelRect(int.MinValue, 100, 600, 840), [Primary, right], Primary, Min, int.MaxValue));
+    }
 }

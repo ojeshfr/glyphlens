@@ -10,9 +10,9 @@ public readonly record struct PixelRect(int X, int Y, int Width, int Height)
     /// <summary>The size of the overlap with <paramref name="other"/> in pixels (0 when they do not overlap).</summary>
     public (int Width, int Height) OverlapWith(PixelRect other)
     {
-        int width = Math.Min(Right, other.Right) - Math.Max(X, other.X);
-        int height = Math.Min(Bottom, other.Bottom) - Math.Max(Y, other.Y);
-        return (Math.Max(width, 0), Math.Max(height, 0));
+        long width = Math.Min((long)X + Width, (long)other.X + other.Width) - Math.Max((long)X, other.X);
+        long height = Math.Min((long)Y + Height, (long)other.Y + other.Height) - Math.Max((long)Y, other.Y);
+        return ((int)Math.Max(width, 0L), (int)Math.Max(height, 0L));
     }
 
     public long OverlapArea(PixelRect other)
