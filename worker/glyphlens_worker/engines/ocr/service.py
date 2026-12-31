@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import base64
 import binascii
+import math
 import statistics
 import time
 from pathlib import Path
@@ -148,9 +149,18 @@ def _read_image(value: Any) -> bytes:
     return data
 
 
+def _usable_polygon(line: RecognisedLine, width: int, height: int) -> bool:
+    if len(line.polygon) < 3 or not all(math.isfinite(x) and math.isfinite(y) for x, y in line.polygon):
+        return False
+    xs, ys = zip(*line.polygon)
+    left, right, top, bottom = min(xs), max(xs), min(ys), max(ys)
+    return max(left, 0) < min(right, width) and max(top, 0) < min(bottom, height)
+
+
 def _regions(output: OcrOutput) -> list[dict[str, Any]]:
     regions = []
-    for line in _reading_order(output.lines):
+    usable = tuple(line for line in output.lines if _usable_polygon(line, output.width, output.height))
+    for line in _reading_order(usable):
         xs = [point[0] for point in line.polygon]
         ys = [point[1] for point in line.polygon]
         left = max(0, min(output.width - 1, int(min(xs))))
@@ -164,7 +174,7 @@ def _regions(output: OcrOutput) -> list[dict[str, Any]]:
                 "y": top,
                 "width": right - left,
                 "height": bottom - top,
-                "confidence": min(1.0, max(0.0, line.confidence)),
+                "confidence": min(1.0, max(0.0, line.confidence)) if math.isfinite(line.confidence) else 0.0,
             }
         )
     return regions

@@ -231,6 +231,22 @@ class ResultShapingTests(OcrTestCase):
             self.assertGreaterEqual(region["width"], 1)
             self.assertGreaterEqual(region["height"], 1)
 
+    def test_invalid_geometry_does_not_hide_valid_ocr_regions(self) -> None:
+        lines = (
+            line("valid", 10, 20, 40, 50),
+            line("outside right", 420, 50, 450, 70),
+            line("outside left", -50, 50, 0, 70),
+            line("nonfinite", float("nan"), 20, 40, 50),
+            line("infinite", 10, 20, float("inf"), 50),
+            RecognisedLine("empty polygon", 0.9, ()),
+            line("flat", 20, 40, 50, 40),
+            line("partial", -5, 100, 20, 130, float("inf")),
+        )
+        self.assertEqual(self.detect(lines)["regions"], [
+            {"text": "valid", "x": 10, "y": 20, "width": 30, "height": 30, "confidence": 0.97},
+            {"text": "partial", "x": 0, "y": 100, "width": 20, "height": 30, "confidence": 0.0},
+        ])
+
     def test_confidence_is_the_recognisers_own_score_kept_within_zero_and_one(self) -> None:
         result = self.detect((line("a", 0, 0, 50, 20, 1.0000001), line("b", 0, 40, 50, 60, 0.42)))
 
