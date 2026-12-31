@@ -74,6 +74,30 @@ public sealed class UpdateServiceTests : IDisposable
         return (new UpdateService(configuration, client, store, Version.Parse(current), Path.Combine(_folder, "updates")), client, store);
     }
 
+    private sealed class FixedClock(DateTimeOffset now) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => now;
+    }
+
+    [Fact]
+    public void StartupIgnoresFutureCheckWithoutChangingPreferences()
+    {
+        var now = new DateTimeOffset(2027, 1, 1, 0, 0, 0, TimeSpan.Zero);
+        var store = new AppPreferencesStore(Path.Combine(_folder, "preferences.json"));
+        var client = new FakeClient();
+        foreach (var last in new DateTimeOffset?[] { now.AddYears(10), now.AddTicks(1), now, now.AddDays(-1), null })
+        {
+            store.Update(p => p with { LastUpdateCheck = last, CheckForUpdatesAutomatically = false });
+            using var service = new UpdateService(UpdateConfiguration.NotConfigured, client, store, new Version(0, 1, 0), Path.Combine(_folder, "updates"), new FixedClock(now));
+            Assert.Equal(last <= now ? last : null, service.LastChecked);
+            Assert.Equal(last, store.Load().LastUpdateCheck);
+            Assert.False(service.AutomaticChecks);
+            Assert.Equal(UpdateState.NotConfigured, service.State);
+        }
+        Assert.Equal(0, client.FeedRequests);
+        Assert.Equal(0, client.Downloads);
+    }
+
     [Fact]
     public async Task WithoutConfiguration_NothingIsEverRequested()
     {

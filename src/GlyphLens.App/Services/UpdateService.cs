@@ -110,7 +110,7 @@ public sealed class UpdateService : IDisposable
         _startedAt = _time.GetUtcNow();
         var saved = preferences.Load();
         _automatic = saved.CheckForUpdatesAutomatically;
-        LastChecked = saved.LastUpdateCheck;
+        LastChecked = saved.LastUpdateCheck is { } lastCheck && lastCheck <= _startedAt ? lastCheck : null;
         State = configuration.IsConfigured ? UpdateState.Idle : UpdateState.NotConfigured;
     }
 
