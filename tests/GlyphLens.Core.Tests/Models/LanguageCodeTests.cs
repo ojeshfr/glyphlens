@@ -24,6 +24,9 @@ public class LanguageCodeTests
     [InlineData("en_US")]
     [InlineData("en-")]
     [InlineData(" en")]
+    [InlineData("en\n")]
+    [InlineData("zh-Hant\n")]
+    [InlineData("en\r\n")]
     public void IsValid_RejectsMalformedCodes(string? code)
     {
         Assert.False(LanguageCode.IsValid(code));
