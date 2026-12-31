@@ -51,16 +51,16 @@ public sealed class UpdateServiceTests : IDisposable
         }
     }
 
-    private byte[] SignedFeed(string version)
+    private byte[] SignedFeed(string version, byte[]? artifact = null, string notes = "Better Traditional Chinese.")
     {
         byte[] manifest = JsonSerializer.SerializeToUtf8Bytes(new
         {
             version,
             url = $"https://updates.example/GlyphLens-{version}-setup.exe",
-            sha256 = Convert.ToHexStringLower(SHA256.HashData(_installer)),
-            size = (long)_installer.Length,
+            sha256 = Convert.ToHexStringLower(SHA256.HashData(artifact ?? _installer)),
+            size = (long)(artifact ?? _installer).Length,
             published = "2026-12-01T00:00:00Z",
-            notes = "Better Traditional Chinese.",
+            notes,
         });
         byte[] signature = _key.SignData(manifest, HashAlgorithmName.SHA256);
         return Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new { manifest = Convert.ToBase64String(manifest), signature = Convert.ToBase64String(signature) }));
@@ -154,6 +154,29 @@ public sealed class UpdateServiceTests : IDisposable
         }
     }
 
+    [Fact]
+    public async Task SameVersionWithChangedSignedArtifact_IsNotPresentedAsDownloaded()
+    {
+        var (service, client, _) = Create();
+        using (service)
+        {
+            client.FeedBytes = SignedFeed("0.2.0");
+            await service.CheckAsync(); await service.DownloadAsync();
+            Assert.Equal(UpdateState.ReadyToInstall, service.State);
+            string? originalPath = service.Installer;
+            client.FeedBytes = SignedFeed("0.2.0", notes: "Updated notes only");
+            await service.CheckAsync();
+            Assert.Equal(UpdateState.ReadyToInstall, service.State);
+            Assert.Equal(originalPath, service.Installer);
+            byte[] changed = (byte[])_installer.Clone(); changed[0] ^= 1;
+            client.FeedBytes = SignedFeed("0.2.0", changed);
+            await service.CheckAsync();
+            Assert.Equal(UpdateState.Available, service.State);
+            Assert.Null(service.Installer);
+            Assert.Equal(1, client.Downloads);
+            Assert.True(File.Exists(originalPath));
+        }
+    }
     [Fact]
     public async Task AnInstallerChangedOnDiskAfterTheDownload_IsNotRun()
     {

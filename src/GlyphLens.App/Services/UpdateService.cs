@@ -194,7 +194,13 @@ public sealed class UpdateService : IDisposable
             _preferences.Update(p => p with { LastUpdateCheck = now });
             if (UpdateFeedReader.IsNewer(result.Manifest.Version, CurrentVersion))
             {
-                bool sameAsDownloaded = Available?.Version == result.Manifest.Version && Installer is not null && File.Exists(Installer);
+                bool sameAsDownloaded = Available is not null
+                    && Available.Version == result.Manifest.Version
+                    && Available.Size == result.Manifest.Size
+                    && !string.IsNullOrWhiteSpace(Available.Sha256)
+                    && string.Equals(Available.Sha256, result.Manifest.Sha256, StringComparison.OrdinalIgnoreCase)
+                    && Installer is not null
+                    && File.Exists(Installer);
                 Available = result.Manifest;
                 if (!sameAsDownloaded)
                 {
