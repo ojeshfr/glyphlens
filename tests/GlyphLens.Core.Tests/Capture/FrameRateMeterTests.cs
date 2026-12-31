@@ -65,6 +65,35 @@ public sealed class FrameRateMeterTests
     }
 
     [Fact]
+    public void CounterResetWithinWindow_StartsANewMeasurement()
+    {
+        var meter = new FrameRateMeter(TimeSpan.FromSeconds(2));
+        _ = meter.Add(100, Seconds(0));
+        Assert.Equal(30.0, meter.Add(130, Seconds(1))!.Value, 6);
+        Assert.Null(meter.Add(110, Seconds(1.5)));
+        Assert.Equal(30.0, meter.Add(125, Seconds(2))!.Value, 6);
+    }
+
+    [Fact]
+    public void BackwardTimestampWithinWindow_StartsANewMeasurement()
+    {
+        var meter = new FrameRateMeter(TimeSpan.FromSeconds(5));
+        _ = meter.Add(100, Seconds(0));
+        _ = meter.Add(130, Seconds(2));
+        Assert.Null(meter.Add(140, Seconds(1)));
+        Assert.Equal(30.0, meter.Add(155, Seconds(1.5))!.Value, 6);
+    }
+
+    [Fact]
+    public void SameTimestampSamplesDoNotReset()
+    {
+        var meter = new FrameRateMeter(TimeSpan.FromSeconds(2));
+        Assert.Null(meter.Add(100, Seconds(1)));
+        Assert.Null(meter.Add(105, Seconds(1)));
+        Assert.Equal(10.0, meter.Add(110, Seconds(2))!.Value, 6);
+    }
+
+    [Fact]
     public void Reset_ForgetsTheSamples()
     {
         var meter = new FrameRateMeter(TimeSpan.FromSeconds(2));

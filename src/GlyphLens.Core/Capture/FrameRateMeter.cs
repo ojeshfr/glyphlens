@@ -15,6 +15,7 @@ public sealed class FrameRateMeter
 {
     private readonly long _windowTicks;
     private readonly Queue<(long Version, long Timestamp)> _samples = new();
+    private (long Version, long Timestamp) _latestSample;
 
     /// <param name="window">How far back the rate is measured (at least one second is sensible).</param>
     public FrameRateMeter(TimeSpan window)
@@ -28,12 +29,13 @@ public sealed class FrameRateMeter
     /// <param name="timestampTicks">The clock now, in <see cref="TimeSpan"/> ticks (any monotonic origin).</param>
     public double? Add(long version, long timestampTicks)
     {
-        if (_samples.Count > 0 && (timestampTicks < _samples.Peek().Timestamp || version < _samples.Peek().Version))
+        if (_samples.Count > 0 && (timestampTicks < _latestSample.Timestamp || version < _latestSample.Version))
         {
             _samples.Clear(); // the clock or the counter went back (a new session): start over
         }
 
-        _samples.Enqueue((version, timestampTicks));
+        _latestSample = (version, timestampTicks);
+        _samples.Enqueue(_latestSample);
         while (_samples.Count > 2 && timestampTicks - _samples.ElementAt(1).Timestamp >= _windowTicks)
         {
             _ = _samples.Dequeue();
@@ -45,5 +47,9 @@ public sealed class FrameRateMeter
     }
 
     /// <summary>Forgets every sample.</summary>
-    public void Reset() => _samples.Clear();
+    public void Reset()
+    {
+        _samples.Clear();
+        _latestSample = default;
+    }
 }
