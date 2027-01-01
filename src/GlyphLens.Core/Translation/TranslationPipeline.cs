@@ -34,6 +34,7 @@ public sealed class TranslationPipeline : IDisposable
     private readonly Lock _stateLock = new();
     private readonly LruMap<string, LanguageDetectionResult> _detections;
     private readonly Dictionary<(string Source, string Target), RouteStatus> _routes = [];
+    private long _cacheEpoch;
     private bool _disposed;
 
     public TranslationPipeline(
@@ -76,11 +77,11 @@ public sealed class TranslationPipeline : IDisposable
     {
         lock (_stateLock)
         {
+            _cacheEpoch++;
             _detections.Clear();
             _routes.Clear();
+            _cache.Clear();
         }
-
-        _cache.Clear();
     }
 
     public void Dispose()
@@ -114,8 +115,14 @@ public sealed class TranslationPipeline : IDisposable
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
+            long cacheEpoch;
+            lock (_stateLock)
+            {
+                cacheEpoch = _cacheEpoch;
+            }
+
             var groups = (_options.Grouper ?? IdentityGrouper).Group(regions);
-            var pass = await RunAsync([.. groups.Select(g => g.Region)], selection, cancellationToken).ConfigureAwait(false);
+            var pass = await RunAsync([.. groups.Select(g => g.Region)], selection, cacheEpoch, cancellationToken).ConfigureAwait(false);
 
             // Every result keeps the lines it covers and its place in reading order.
             var results = new RegionTranslation[groups.Count];
@@ -135,6 +142,7 @@ public sealed class TranslationPipeline : IDisposable
     private async Task<TranslationPassResult> RunAsync(
         IReadOnlyList<ScreenTextRegion> regions,
         TranslationSelection selection,
+        long cacheEpoch,
         CancellationToken cancellationToken)
     {
         // Group regions by normalised text: identical text is identified and translated once.
@@ -151,7 +159,7 @@ public sealed class TranslationPipeline : IDisposable
             }
         }
 
-        int textsDetected = await ResolveSourcesAsync(distinct, plans, selection, cancellationToken).ConfigureAwait(false);
+        int textsDetected = await ResolveSourcesAsync(distinct, plans, selection, cacheEpoch, cancellationToken).ConfigureAwait(false);
         int cacheHits = 0;
         int textsTranslated = 0;
 
@@ -163,7 +171,7 @@ public sealed class TranslationPipeline : IDisposable
         {
             try
             {
-                routes[source] = await GetRouteAsync(source, selection.TargetLanguage, cancellationToken).ConfigureAwait(false);
+                routes[source] = await GetRouteAsync(source, selection.TargetLanguage, cacheEpoch, cancellationToken).ConfigureAwait(false);
             }
             catch (WorkerException)
             {
@@ -206,7 +214,7 @@ public sealed class TranslationPipeline : IDisposable
         if (misses.Count > 0)
         {
             textsTranslated = misses.Count;
-            await TranslateMissesAsync(misses, plans, selection, cancellationToken).ConfigureAwait(false);
+            await TranslateMissesAsync(misses, plans, selection, cacheEpoch, cancellationToken).ConfigureAwait(false);
         }
 
         var results = new RegionTranslation[regions.Count];
@@ -223,6 +231,7 @@ public sealed class TranslationPipeline : IDisposable
         List<string> distinct,
         Dictionary<string, TextPlan> plans,
         TranslationSelection selection,
+        long cacheEpoch,
         CancellationToken cancellationToken)
     {
         var toDetect = new List<string>();
@@ -280,7 +289,7 @@ public sealed class TranslationPipeline : IDisposable
 
         for (int i = 0; i < toDetect.Count; i++)
         {
-            StoreDetection(toDetect[i], detected[i]);
+            StoreDetection(toDetect[i], detected[i], cacheEpoch);
             plans[toDetect[i]] = FromDetection(detected[i], selection.TargetLanguage);
         }
 
@@ -355,6 +364,7 @@ public sealed class TranslationPipeline : IDisposable
         List<(string Text, string Source, RouteStatus Route)> misses,
         Dictionary<string, TextPlan> plans,
         TranslationSelection selection,
+        long cacheEpoch,
         CancellationToken cancellationToken)
     {
         var requests = misses.Select(m => new TranslationRequest(m.Text, m.Source, selection.TargetLanguage)).ToList();
@@ -390,7 +400,14 @@ public sealed class TranslationPipeline : IDisposable
             var plan = plans[text];
             if (outcomes[i].Result is { } result)
             {
-                _cache.Store(new TranslationCacheKey(text, source, selection.TargetLanguage, route.ModelVersion!), result);
+                lock (_stateLock)
+                {
+                    if (cacheEpoch == _cacheEpoch)
+                    {
+                        _cache.Store(new TranslationCacheKey(text, source, selection.TargetLanguage, route.ModelVersion!), result);
+                    }
+                }
+
                 plans[text] = plan.WithTranslation(result.TranslatedText, route.ModelVersion!, fromCache: false);
             }
             else
@@ -420,7 +437,7 @@ public sealed class TranslationPipeline : IDisposable
         _ => TextPlan.Terminal(RegionTranslationStatus.Failed, error.Message),
     };
 
-    private async Task<RouteStatus> GetRouteAsync(string source, string target, CancellationToken cancellationToken)
+    private async Task<RouteStatus> GetRouteAsync(string source, string target, long cacheEpoch, CancellationToken cancellationToken)
     {
         var key = (source.ToLowerInvariant(), target.ToLowerInvariant());
         lock (_stateLock)
@@ -438,7 +455,10 @@ public sealed class TranslationPipeline : IDisposable
         {
             lock (_stateLock)
             {
-                _routes[key] = status;
+                if (cacheEpoch == _cacheEpoch)
+                {
+                    _routes[key] = status;
+                }
             }
         }
 
@@ -460,10 +480,15 @@ public sealed class TranslationPipeline : IDisposable
         return false;
     }
 
-    private void StoreDetection(string text, LanguageDetectionResult detection)
+    private void StoreDetection(string text, LanguageDetectionResult detection, long cacheEpoch)
     {
         lock (_stateLock)
         {
+            if (cacheEpoch != _cacheEpoch)
+            {
+                return;
+            }
+
             _detections.Set(text, detection);
         }
     }

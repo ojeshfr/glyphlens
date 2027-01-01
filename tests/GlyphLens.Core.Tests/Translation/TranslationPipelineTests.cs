@@ -481,6 +481,55 @@ public sealed class TranslationPipelineTests
     }
 
     [Fact]
+    public async Task ClearCaches_InFlightTranslationCannotRestoreDiscardedContent()
+    {
+        var (pipeline, fakes) = Create(f => f.Detector.Set("Synthetic example", "de", 0.95));
+        var hold = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        fakes.Engine.Hold = hold.Task;
+        var pass = pipeline.TranslateAsync([Region("Synthetic example")], TranslationSelection.AutoToEnglish, CancellationToken.None);
+        await fakes.Engine.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        pipeline.ClearCaches();
+        hold.SetResult();
+        await pass.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(0, fakes.Cache.Count);
+        var second = await pipeline.TranslateAsync([Region("Synthetic example")], TranslationSelection.AutoToEnglish, CancellationToken.None);
+        Assert.False(Assert.Single(second.Regions).FromCache);
+        Assert.Equal(2, fakes.Detector.TextsDetected);
+        Assert.Equal(2, fakes.Engine.TextsTranslated);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ClearCaches_DuringDetectionOrRouteLookupDoesNotRefillAnyCache(bool duringDetection)
+    {
+        var (pipeline, fakes) = Create(f => f.Detector.Set("Synthetic text", "de", 0.95));
+        var hold = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        if (duringDetection)
+        {
+            fakes.Detector.Hold = hold.Task;
+        }
+        else
+        {
+            fakes.Catalog.Hold = hold.Task;
+        }
+        var pass = pipeline.TranslateAsync([Region("Synthetic text")], TranslationSelection.AutoToEnglish, CancellationToken.None);
+        await (duringDetection ? fakes.Detector.Started.Task : fakes.Catalog.Started.Task).WaitAsync(TimeSpan.FromSeconds(5));
+        pipeline.ClearCaches();
+        hold.SetResult();
+        await pass.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(0, fakes.Cache.Count);
+        var second = await pipeline.TranslateAsync([Region("Synthetic text")], TranslationSelection.AutoToEnglish, CancellationToken.None);
+        Assert.False(Assert.Single(second.Regions).FromCache);
+        Assert.Equal(2, fakes.Detector.TextsDetected);
+        Assert.Equal(2, fakes.Catalog.RouteQueries);
+        Assert.Equal(2, fakes.Engine.TextsTranslated);
+        var third = await pipeline.TranslateAsync([Region("Synthetic text")], TranslationSelection.AutoToEnglish, CancellationToken.None);
+        Assert.True(Assert.Single(third.Regions).FromCache);
+        Assert.Equal(2, fakes.Engine.TextsTranslated);
+    }
+
+    [Fact]
     public async Task CatalogChange_ClearsTheTranslationCache()
     {
         var (pipeline, fakes) = Create(f => f.Detector.Set("Hallo", "de", 0.95));
@@ -648,11 +697,19 @@ public sealed class TranslationPipelineTests
         public void SetUndetermined(string text, LanguageDetectionIssue issue) =>
             _results[text] = LanguageDetectionResult.Undetermined(issue);
 
-        public Task<IReadOnlyList<LanguageDetectionResult>> DetectAsync(IReadOnlyList<string> texts, CancellationToken cancellationToken)
+        public Task? Hold { get; set; }
+        public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public async Task<IReadOnlyList<LanguageDetectionResult>> DetectAsync(IReadOnlyList<string> texts, CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
             Interlocked.Increment(ref _calls);
             Interlocked.Add(ref _texts, texts.Count);
+            Started.TrySetResult();
+            if (Hold is { } hold)
+            {
+                await hold.WaitAsync(cancellationToken);
+            }
             if (Failure is { } failure)
             {
                 throw failure;
@@ -661,7 +718,7 @@ public sealed class TranslationPipelineTests
             IReadOnlyList<LanguageDetectionResult> results = texts
                 .Select(t => _results.TryGetValue(t, out var r) ? r : LanguageDetectionResult.Undetermined(LanguageDetectionIssue.Unknown))
                 .ToList();
-            return Task.FromResult(results);
+            return results;
         }
     }
 
@@ -689,10 +746,18 @@ public sealed class TranslationPipelineTests
         public Task<ModelCatalog> GetCatalogAsync(CancellationToken cancellationToken) =>
             Task.FromResult(new ModelCatalog("fake", null, [], []));
 
-        public Task<RouteStatus> GetRouteStatusAsync(string source, string target, CancellationToken cancellationToken)
+        public Task? Hold { get; set; }
+        public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public async Task<RouteStatus> GetRouteStatusAsync(string source, string target, CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
             Interlocked.Increment(ref _queries);
+            Started.TrySetResult();
+            if (Hold is { } hold)
+            {
+                await hold.WaitAsync(cancellationToken);
+            }
             if (Failure is { } failure)
             {
                 throw failure;
@@ -701,7 +766,7 @@ public sealed class TranslationPipelineTests
             var status = _routes.TryGetValue((source, target), out var known)
                 ? known
                 : new RouteStatus(source, target, false, null, null, $"translate-{source}_{target}", RouteIssue.ModelMissing);
-            return Task.FromResult(status);
+            return status;
         }
 
         public Task<TranslationPackageInfo> ImportPackageAsync(string localFilePath, CancellationToken cancellationToken) =>
