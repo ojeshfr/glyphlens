@@ -133,6 +133,8 @@ public class WorkerLanguageDetectorTests
     [InlineData("OK好")]
     [InlineData("はい")]
     [InlineData("네")]
+    [InlineData("\U00030000")]
+    [InlineData("\U00031350")]
     public async Task DetectAsync_AsksTheWorkerAboutShortCjkText_BecauseOneCharacterIsAWholeWord(string text)
     {
         var channel = ChannelAnswering(_ => TranslationJson.DetectionResults([TranslationJson.Detection("zh", null)]));

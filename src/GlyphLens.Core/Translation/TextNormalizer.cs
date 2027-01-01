@@ -58,7 +58,7 @@ public static class TextNormalizer
         {
             int v = rune.Value;
             if (v is (>= 0x3400 and <= 0x4DBF) or (>= 0x4E00 and <= 0x9FFF) or (>= 0xF900 and <= 0xFAFF)
-                or (>= 0x20000 and <= 0x2EBEF) or (>= 0x3040 and <= 0x30FF) or (>= 0x31F0 and <= 0x31FF)
+                or (>= 0x20000 and <= 0x2EBEF) or (>= 0x30000 and <= 0x3134A) or (>= 0x31350 and <= 0x323AF) or (>= 0x3040 and <= 0x30FF) or (>= 0x31F0 and <= 0x31FF)
                 or (>= 0xFF66 and <= 0xFF9F) or (>= 0x1100 and <= 0x11FF) or (>= 0x3130 and <= 0x318F) or (>= 0xAC00 and <= 0xD7AF))
             {
                 return true;

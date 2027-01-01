@@ -79,6 +79,13 @@ class ShapingTests(unittest.TestCase):
 
         self.assertEqual([r["issue"] for r in results], ["none", "none", "none", "none"])  # two CJK characters are a whole word
 
+    def test_supplementary_han_extensions_g_and_h_are_identified_locally(self) -> None:
+        backend = FakeDetectorBackend()
+        results = detect(service_with(backend), ["\U00030000", "\U00031350"])["results"]
+        self.assertEqual([result["language"] for result in results], ["zh", "zh"])
+        self.assertEqual([result["issue"] for result in results], ["none", "none"])
+        self.assertEqual(backend.calls, [])
+
     def test_the_number_of_alternatives_is_limited(self) -> None:
         backend = FakeDetectorBackend()
         service = service_with(backend)
