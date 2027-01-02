@@ -40,6 +40,25 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => apply(resolved, choice), [resolved, choice]);
 
+  useEffect(() => {
+    const onStorage = (event: StorageEvent) => {
+      if (event.key !== null && event.key !== STORAGE_KEY) return;
+      try {
+        const storage = window.localStorage;
+        if (!storage || event.storageArea !== storage) return;
+      } catch {
+        return;
+      }
+      const next: ThemeChoice =
+        event.key !== null && (event.newValue === "light" || event.newValue === "dark")
+          ? event.newValue
+          : "system";
+      setChoiceState(next);
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
+
   const setChoice = useCallback((next: ThemeChoice) => {
     setChoiceState(next);
     try {
