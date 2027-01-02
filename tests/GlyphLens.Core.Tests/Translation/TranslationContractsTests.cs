@@ -26,6 +26,25 @@ public sealed class TranslationContractsTests
 
     [Fact]
     public void Normalize_OfNull_IsEmpty() => Assert.Equal(string.Empty, TextNormalizer.Normalize(null));
+    [Fact]
+    public void Normalize_ReplacesMalformedUtf16WithoutLosingSurroundingText()
+    {
+        Assert.Equal("ab\uFFFDcaf\u00E9", TextNormalizer.Normalize("ab\uD800cafe\u0301"));
+        Assert.Equal("\uFFFD A", TextNormalizer.Normalize("\uDC00\t A"));
+        Assert.Equal("A\uFFFD\uFFFD B", TextNormalizer.Normalize("A\uD800\uD800\r\n B"));
+        Assert.Equal("\U00020000\U0001F600\uFFFD\u00E9", TextNormalizer.Normalize("\U00020000\U0001F600\uDC00e\u0301"));
+    }
+
+    [Fact]
+    public void Normalize_PreservesValidSupplementaryCharactersAndRecoversInvalidNoncharacter()
+    {
+        Assert.Equal("A\U00020000 \U0001F600", TextNormalizer.Normalize(" A\U00020000\t\U0001F600 "));
+        string expected;
+        try { expected = "A\uFFFEB e\u0301".Normalize(System.Text.NormalizationForm.FormC); }
+        catch (ArgumentException) { expected = "A\uFFFDB \u00E9"; }
+        Assert.Equal(expected, TextNormalizer.Normalize("A\uFFFEB e\u0301"));
+        Assert.Equal("\uFFFD\uFFFD", TextNormalizer.Normalize("\uD800\uFFFD"));
+    }
 
     [Theory]
     [InlineData("好", true)]

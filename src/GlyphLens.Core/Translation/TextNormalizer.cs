@@ -19,7 +19,25 @@ public static class TextNormalizer
             return string.Empty;
         }
 
-        string composed = text.Normalize(NormalizationForm.FormC);
+        string composed;
+        try
+        {
+            composed = text.Normalize(NormalizationForm.FormC);
+        }
+        catch (ArgumentException)
+        {
+            // Rune enumeration repairs lone UTF-16 surrogates without damaging valid pairs.
+            // Windows normalization also rejects U+FFFE; replace it only on this recovery path.
+            var repaired = new StringBuilder(text.Length);
+            Span<char> utf16 = new char[2];
+            foreach (Rune rune in text.EnumerateRunes())
+            {
+                Rune safe = rune.Value == 0xFFFE ? Rune.ReplacementChar : rune;
+                repaired.Append(utf16[..safe.EncodeToUtf16(utf16)]);
+            }
+            composed = repaired.ToString().Normalize(NormalizationForm.FormC);
+        }
+
         var builder = new StringBuilder(composed.Length);
         bool pendingSpace = false;
 
