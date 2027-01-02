@@ -529,6 +529,51 @@ public sealed class TranslationPipelineTests
         Assert.Equal(2, fakes.Engine.TextsTranslated);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task RouteInvalidation_InFlightLookupCannotCacheOldModel(bool catalogChange)
+    {
+        var (pipeline, fakes) = Create(f => f.Detector.Set("Synthetic model", "de", 0.95));
+        var hold = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        fakes.Catalog.Hold = hold.Task;
+        var pass = pipeline.TranslateAsync([Region("Synthetic model")], TranslationSelection.AutoToEnglish, CancellationToken.None);
+        await fakes.Catalog.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        fakes.Catalog.AddRoute("de", "en", "argos:de-en@2.0");
+        if (catalogChange)
+        {
+            fakes.Catalog.RaiseChanged();
+        }
+        else
+        {
+            pipeline.InvalidateRoutes();
+        }
+        hold.SetResult();
+        await pass.WaitAsync(TimeSpan.FromSeconds(5));
+        var next = await pipeline.TranslateAsync([Region("Synthetic model")], TranslationSelection.AutoToEnglish, CancellationToken.None);
+        Assert.Equal("argos:de-en@2.0", Assert.Single(next.Regions).ModelVersion);
+        Assert.Equal(2, fakes.Catalog.RouteQueries);
+        Assert.Equal(1, fakes.Detector.TextsDetected);
+    }
+
+    [Fact]
+    public async Task CatalogChange_InFlightTranslationCannotRestoreOldModelCache()
+    {
+        var (pipeline, fakes) = Create(f => f.Detector.Set("Synthetic model", "de", 0.95));
+        var hold = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        fakes.Engine.Hold = hold.Task;
+        var pass = pipeline.TranslateAsync([Region("Synthetic model")], TranslationSelection.AutoToEnglish, CancellationToken.None);
+        await fakes.Engine.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        fakes.Catalog.AddRoute("de", "en", "argos:de-en@2.0");
+        fakes.Catalog.RaiseChanged();
+        hold.SetResult();
+        await pass.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(0, fakes.Cache.Count);
+        var next = await pipeline.TranslateAsync([Region("Synthetic model")], TranslationSelection.AutoToEnglish, CancellationToken.None);
+        Assert.Equal("argos:de-en@2.0", Assert.Single(next.Regions).ModelVersion);
+        Assert.Equal(1, fakes.Detector.TextsDetected);
+    }
+
     [Fact]
     public async Task CatalogChange_ClearsTheTranslationCache()
     {
@@ -753,11 +798,6 @@ public sealed class TranslationPipelineTests
         {
             cancellationToken.ThrowIfCancellationRequested();
             Interlocked.Increment(ref _queries);
-            Started.TrySetResult();
-            if (Hold is { } hold)
-            {
-                await hold.WaitAsync(cancellationToken);
-            }
             if (Failure is { } failure)
             {
                 throw failure;
@@ -766,6 +806,11 @@ public sealed class TranslationPipelineTests
             var status = _routes.TryGetValue((source, target), out var known)
                 ? known
                 : new RouteStatus(source, target, false, null, null, $"translate-{source}_{target}", RouteIssue.ModelMissing);
+            Started.TrySetResult();
+            if (Hold is { } hold)
+            {
+                await hold.WaitAsync(cancellationToken);
+            }
             return status;
         }
 

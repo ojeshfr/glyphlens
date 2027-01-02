@@ -35,6 +35,7 @@ public sealed class TranslationPipeline : IDisposable
     private readonly LruMap<string, LanguageDetectionResult> _detections;
     private readonly Dictionary<(string Source, string Target), RouteStatus> _routes = [];
     private long _cacheEpoch;
+    private long _routeEpoch;
     private bool _disposed;
 
     public TranslationPipeline(
@@ -68,6 +69,7 @@ public sealed class TranslationPipeline : IDisposable
     {
         lock (_stateLock)
         {
+            _routeEpoch++;
             _routes.Clear();
         }
     }
@@ -116,13 +118,15 @@ public sealed class TranslationPipeline : IDisposable
         try
         {
             long cacheEpoch;
+            long routeEpoch;
             lock (_stateLock)
             {
                 cacheEpoch = _cacheEpoch;
+                routeEpoch = _routeEpoch;
             }
 
             var groups = (_options.Grouper ?? IdentityGrouper).Group(regions);
-            var pass = await RunAsync([.. groups.Select(g => g.Region)], selection, cacheEpoch, cancellationToken).ConfigureAwait(false);
+            var pass = await RunAsync([.. groups.Select(g => g.Region)], selection, cacheEpoch, routeEpoch, cancellationToken).ConfigureAwait(false);
 
             // Every result keeps the lines it covers and its place in reading order.
             var results = new RegionTranslation[groups.Count];
@@ -143,6 +147,7 @@ public sealed class TranslationPipeline : IDisposable
         IReadOnlyList<ScreenTextRegion> regions,
         TranslationSelection selection,
         long cacheEpoch,
+        long routeEpoch,
         CancellationToken cancellationToken)
     {
         // Group regions by normalised text: identical text is identified and translated once.
@@ -171,7 +176,7 @@ public sealed class TranslationPipeline : IDisposable
         {
             try
             {
-                routes[source] = await GetRouteAsync(source, selection.TargetLanguage, cacheEpoch, cancellationToken).ConfigureAwait(false);
+                routes[source] = await GetRouteAsync(source, selection.TargetLanguage, cacheEpoch, routeEpoch, cancellationToken).ConfigureAwait(false);
             }
             catch (WorkerException)
             {
@@ -214,7 +219,7 @@ public sealed class TranslationPipeline : IDisposable
         if (misses.Count > 0)
         {
             textsTranslated = misses.Count;
-            await TranslateMissesAsync(misses, plans, selection, cacheEpoch, cancellationToken).ConfigureAwait(false);
+            await TranslateMissesAsync(misses, plans, selection, cacheEpoch, routeEpoch, cancellationToken).ConfigureAwait(false);
         }
 
         var results = new RegionTranslation[regions.Count];
@@ -365,6 +370,7 @@ public sealed class TranslationPipeline : IDisposable
         Dictionary<string, TextPlan> plans,
         TranslationSelection selection,
         long cacheEpoch,
+        long routeEpoch,
         CancellationToken cancellationToken)
     {
         var requests = misses.Select(m => new TranslationRequest(m.Text, m.Source, selection.TargetLanguage)).ToList();
@@ -402,7 +408,7 @@ public sealed class TranslationPipeline : IDisposable
             {
                 lock (_stateLock)
                 {
-                    if (cacheEpoch == _cacheEpoch)
+                    if (cacheEpoch == _cacheEpoch && routeEpoch == _routeEpoch)
                     {
                         _cache.Store(new TranslationCacheKey(text, source, selection.TargetLanguage, route.ModelVersion!), result);
                     }
@@ -437,7 +443,7 @@ public sealed class TranslationPipeline : IDisposable
         _ => TextPlan.Terminal(RegionTranslationStatus.Failed, error.Message),
     };
 
-    private async Task<RouteStatus> GetRouteAsync(string source, string target, long cacheEpoch, CancellationToken cancellationToken)
+    private async Task<RouteStatus> GetRouteAsync(string source, string target, long cacheEpoch, long routeEpoch, CancellationToken cancellationToken)
     {
         var key = (source.ToLowerInvariant(), target.ToLowerInvariant());
         lock (_stateLock)
@@ -455,7 +461,7 @@ public sealed class TranslationPipeline : IDisposable
         {
             lock (_stateLock)
             {
-                if (cacheEpoch == _cacheEpoch)
+                if (cacheEpoch == _cacheEpoch && routeEpoch == _routeEpoch)
                 {
                     _routes[key] = status;
                 }
@@ -498,10 +504,10 @@ public sealed class TranslationPipeline : IDisposable
         // The installed models may differ now: routes and cached translations are no longer trustworthy.
         lock (_stateLock)
         {
+            _routeEpoch++;
             _routes.Clear();
+            _cache.Clear();
         }
-
-        _cache.Clear();
     }
 
     private enum PlanStatus
